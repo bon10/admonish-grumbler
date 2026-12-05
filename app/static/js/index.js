@@ -90,14 +90,16 @@ document.addEventListener("DOMContentLoaded", (event) => {
       // 既に編集中なら何もしない
       if (postCard.querySelector(".post-edit-form")) return;
 
-      // 現在のテキストを取得（HTMLタグを除去）
-      const currentText = postBody.innerText;
+      // 編集フォームには保存済みの原文(Markdown)を戻す。
+      // 原文を持たない既存投稿のみ、従来どおり表示テキスト(HTMLタグ除去後)をフォールバックに使う。
+      const rawContent = button.getAttribute("data-raw-content");
+      const currentText = rawContent ? rawContent : postBody.innerText;
 
       // 編集フォームを作成
       const editForm = document.createElement("div");
       editForm.className = "post-edit-form";
       editForm.innerHTML = `
-        <textarea class="edit-textarea">${currentText}</textarea>
+        <textarea class="edit-textarea"></textarea>
         <div class="post-edit-actions">
           <button class="btn-edit-cancel" type="button">キャンセル</button>
           <button class="btn-edit-save" type="button">保存</button>
@@ -109,8 +111,9 @@ document.addEventListener("DOMContentLoaded", (event) => {
       postActions.style.display = "none";
       postBody.after(editForm);
 
-      // テキストエリアにフォーカス
+      // テキストエリアに原文を設定（value経由にしてHTML特殊文字の崩れ・混入を防ぐ）
       const textarea = editForm.querySelector(".edit-textarea");
+      textarea.value = currentText;
       textarea.focus();
       textarea.setSelectionRange(textarea.value.length, textarea.value.length);
 
