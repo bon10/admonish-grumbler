@@ -8,12 +8,11 @@
   infrastructure層のRepository・Converter・OpenGraphClientを組み合わせて処理を実行する。
 """
 import logging
-import re
 
 import pytz
 
 from app.infrastructure.message_converter import MessageConverter
-from app.infrastructure.opengraph_client import OpenGraphClient
+from app.infrastructure.og_cache_repository import OgCacheRepository
 from app.infrastructure.post_repository import PostRepository
 
 # UTCのタイムゾーンオブジェクト
@@ -23,22 +22,30 @@ utc_timezone = pytz.timezone("UTC")
 jst_timezone = pytz.timezone("Asia/Tokyo")
 
 
+def _build_post_fields(content):
+    """
+    投稿の原文(content)から、保存に必要な3つの値を組み立てて返す。
+    - raw_content : 利用者が入力した原文(編集時に戻す正データ)
+    - body_html   : 表示用の本文HTML(Markdown変換・リンク化・サニタイズ済み。OGPは含めない)
+    - og_previews : 本文中のURLから取得したOGPの構造化データ一覧(本文HTMLとは別に持つ)
+    """
+    body_html = MessageConverter.render_content(content)
+
+    og_cache = OgCacheRepository()
+    og_previews = []
+    for url in MessageConverter.extract_urls(content):
+        data = og_cache.get_or_fetch(url)
+        if data:
+            og_previews.append({**data, "url": url})
+
+    return content, body_html, og_previews
+
+
 class PostInteractor:
     def create_post(self, content):
         post_repository = PostRepository()
-        # まずはマークダウンに変換
-        converted_markdown = MessageConverter.convert_markdown(content)
-        # HTMLをリンクに変換
-        converted_html = MessageConverter.convert_message(converted_markdown)
-        # ログ出力
-        logging.info(f"Converted HTML: {converted_html}")
-        # <a href="...">タグからURLを抽出
-        urls = re.findall(r'href="([^"]+)"', converted_html)
-        for url in urls:
-            opengraph_preview = OpenGraphClient.generate_opengraph_preview(url)
-            if opengraph_preview:
-                converted_html += opengraph_preview
-        post = post_repository.save(converted_html)
+        raw_content, body_html, og_previews = _build_post_fields(content)
+        post = post_repository.save(raw_content, body_html, og_previews)
         logging.info(f"New post created: {post}")
         return post
 
@@ -51,14 +58,8 @@ class PostInteractor:
 
         posts = post_repository.find_by_page(page_number, posts_per_page)
         for post in posts:
-            # Markdownに変換
-            # converted_markdown = MessageConverter.convert_markdown(post.content)
-            # さらにテキストを読みやすく変更（改行・HTMLのリンク化）
-            # converted_message = MessageConverter.convert_message(post.content)
-
-            # post.content = converted_message
-
-            # 時間をJSTに変更
+            # 本文HTML(content)・原文(raw_content)・OGP(og_previews)はリポジトリ取得時点で
+            # 既に揃っているため、ここでは表示用に時刻をJSTへ変換するだけ。
             utc_time = post.timestamp
             jst_time = utc_time.replace(tzinfo=utc_timezone).astimezone(jst_timezone)
             post.timestamp = jst_time
@@ -70,14 +71,8 @@ class PostInteractor:
 
     def update_post(self, post_id, content):
         post_repository = PostRepository()
-        converted_markdown = MessageConverter.convert_markdown(content)
-        converted_html = MessageConverter.convert_message(converted_markdown)
-        urls = re.findall(r'href="([^"]+)"', converted_html)
-        for url in urls:
-            opengraph_preview = OpenGraphClient.generate_opengraph_preview(url)
-            if opengraph_preview:
-                converted_html += opengraph_preview
-        return post_repository.update_by_id(post_id, converted_html)
+        raw_content, body_html, og_previews = _build_post_fields(content)
+        return post_repository.update_by_id(post_id, raw_content, body_html, og_previews)
 
     def delete_post(self, post_id):
         post_repository = PostRepository()

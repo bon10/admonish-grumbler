@@ -36,6 +36,9 @@
       <div class="post-body">
         {{ post.content | safe }}
       </div>
+      {% for og in post.og_previews %}
+        {% include "_og_preview.html" %}
+      {% endfor %}
     </article>
     {% endfor %}
   </div>

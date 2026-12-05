@@ -30,8 +30,13 @@
     <div class="post-body">
       {{ post.content | safe }}
     </div>
+    {# OGPは本文HTMLに焼き込まず、構造化データから別途カードとして描画する。
+       既存投稿は og_previews が空で、OGPは従来どおり content(旧HTML)内に含まれる。 #}
+    {% for og in post.og_previews %}
+      {% include "_og_preview.html" %}
+    {% endfor %}
     <div class="post-actions">
-      <a class="action-edit edit-post-button" data-post-id="{{ post.id }}" href="#">
+      <a class="action-edit edit-post-button" data-post-id="{{ post.id }}" data-raw-content="{{ post.raw_content }}" href="#">
         <span class="icon is-small"><i class="fas fa-edit"></i></span>
       </a>
       <a class="action-delete delete-post-button" data-post-id="{{ post.id }}" href="#">

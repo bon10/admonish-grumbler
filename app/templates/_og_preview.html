@@ -1,0 +1,26 @@
+{# OGP(リンクのリッチプレビュー)カード1件を描画する。呼び出し側で変数 og(dict: title/description/image/url)を渡す。
+   値は外部サイト由来のため、JinjaのHTMLエスケープで安全化する(本文HTMLには焼き込まない)。 #}
+<div class="og box">
+  <article class="media">
+    {% if og.image %}
+    <figure class="media-left">
+      <p class="image is-128x128">
+        <img src="{{ og.image }}" alt="Preview image" style="border-radius: 8px;">
+      </p>
+    </figure>
+    {% endif %}
+    <div class="media-content">
+      <div class="content">
+        <p>
+          <strong>{{ og.title }}</strong> <br>
+          {{ og.description }}
+        </p>
+      </div>
+      <nav class="level is-mobile">
+        <div class="level-left">
+          <a href="{{ og.url }}" target="_blank" rel="noopener noreferrer" class="button is-link">Read more...</a>
+        </div>
+      </nav>
+    </div>
+  </article>
+</div>
